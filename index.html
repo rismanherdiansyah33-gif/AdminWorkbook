@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Manajemen Kelas | SDIT AL-KAROMAH</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/recharts/umd/Recharts.js"></script>
+
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; scroll-behavior: smooth; }
+        .font-arabic { font-family: 'Amiri', serif; }
+        .glass-card { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+        
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white; }
+            .print-container { padding: 0 !important; margin: 0 !important; border: none !important; }
+        }
+        .print-only { display: none; }
+        
+        /* Animasi Transisi */
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+        const { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } = Recharts;
+
+        // Custom Icon Component
+        const Icon = ({ name, size = 20, className = "" }) => {
+            const LucideIcon = lucide[name] || lucide.HelpCircle;
+            return <LucideIcon size={size} className={className} />;
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('dashboard');
+            
+            // --- DATA STATE (Initial Data) ---
+            const [students, setStudents] = useState([
+                { id: 1, name: "Abdullah Ali", nis: "1001", gender: "L" },
+                { id: 2, name: "Siti Fatimah", nis: "1002", gender: "P" },
+                { id: 3, name: "Zaid bin Haritsah", nis: "1003", gender: "L" }
+            ]);
+
+            const [subjects, setSubjects] = useState([
+                { id: 1, name: "Aqidah Akhlak", materials: ["Rukun Iman", "Sifat Wajib Allah"] },
+                { id: 2, name: "Bahasa Arab", materials: ["Mufrodat", "Hiwar"] },
+                { id: 3, name: "Fiqih", materials: ["Thaharah", "Shalat Fardhu"] }
+            ]);
+
+            const [attendance, setAttendance] = useState({}); 
+            const [grades, setGrades] = useState({}); 
+            const [journals, setJournals] = useState([]);
+
+            // --- COMPUTED STATS ---
+            const statsData = useMemo(() => {
+                return subjects.map(sub => {
+                    const totalGrade = students.reduce((sum, s) => sum + Number(grades[s.id]?.[sub.id] || 0), 0);
+                    return { 
+                        name: sub.name, 
+                        avg: students.length > 0 ? (totalGrade / students.length).toFixed(1) : 0 
+                    };
+                });
+            }, [grades, subjects, students]);
+
+            // --- HANDLERS ---
+            const getAbsentList = (date) => {
+                const dayData = attendance[date] || {};
+                return students
+                    .filter(s => dayData[s.id] && dayData[s.id] !== 'H')
+                    .map(s => `${s.name} (${dayData[s.id]})`)
+                    .join(", ") || "Hadir Semua";
+            };
+
+            // --- UI COMPONENTS ---
+            const SidebarItem = ({ id, icon, label }) => (
+                <button 
+                    onClick={() => setActiveTab(id)}
+                    className={`w-full flex items-center space-x-3 px-5 py-3.5 rounded-2xl font-bold transition-all duration-300 ${
+                        activeTab === id 
+                        ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-200 translate-x-2' 
+                        : 'text-slate-500 hover:bg-emerald-50 hover:text-emerald-700'
+                    }`}
+                >
+                    <Icon name={icon} />
+                    <span className="text-sm">{label}</span>
+                </button>
+            );
+
+            // Dashboard View
+            const Dashboard = () => (
+                <div className="space-y-8 fade-in">
+                    <div className="bg-white p-10 rounded-[3rem] shadow-sm border border-emerald-100 flex flex-col items-center justify-center text-center space-y-4">
+                        <h1 className="text-6xl font-arabic text-emerald-900">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</h1>
+                        <p className="text-slate-500 font-medium tracking-widest uppercase text-xs italic">"Selamat Bekerja, Pak Risman Herdiansyah, S.Pd"</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="lg:col-span-2 bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
+                            <h3 className="font-black text-slate-800 mb-6 flex items-center">
+                                <Icon name="BarChart3" className="mr-2 text-emerald-600" /> Rata-rata Nilai Kelas Per Mapel
+                            </h3>
+                            <div className="h-64">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={statsData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 'bold'}} />
+                                        <YAxis axisLine={false} tickLine={false} domain={[0, 100]} />
+                                        <Tooltip cursor={{fill: '#f0fdf4'}} contentStyle={{borderRadius: '15px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)'}} />
+                                        <Bar dataKey="avg" fill="#10b981" radius={[10, 10, 0, 0]} barSize={40} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col justify-between">
+                            <h3 className="font-black text-slate-800 mb-4">Informasi Kelas</h3>
+                            <div className="space-y-4">
+                                <div className="p-4 bg-emerald-50 rounded-2xl flex justify-between items-center">
+                                    <span className="text-xs font-bold text-emerald-600 uppercase">Total Siswa</span>
+                                    <span className="text-2xl font-black text-emerald-900">{students.length}</span>
+                                </div>
+                                <div className="p-4 bg-blue-50 rounded-2xl flex justify-between items-center">
+                                    <span className="text-xs font-bold text-blue-600 uppercase">Mata Pelajaran</span>
+                                    <span className="text-2xl font-black text-blue-900">{subjects.length}</span>
+                                </div>
+                                <div className="p-4 bg-amber-50 rounded-2xl flex justify-between items-center">
+                                    <span className="text-xs font-bold text-amber-600 uppercase">Jurnal Tersimpan</span>
+                                    <span className="text-2xl font-black text-amber-900">{journals.length}</span>
+                                </div>
+                            </div>
+                            <button onClick={() => setActiveTab('journal')} className="mt-6 w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-sm hover:bg-black transition-all shadow-lg">Buat Jurnal Baru</button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // Grades & Materials View
+            const GradeManagement = () => {
+                const [newMaterial, setNewMaterial] = useState("");
+                const [selectedSubId, setSelectedSubId] = useState(subjects[0]?.id);
+
+                return (
+                    <div className="space-y-6 fade-in">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="bg-white p-8 rounded-3xl border shadow-sm">
+                                <h3 className="font-black text-slate-800 mb-4 flex items-center"><Icon name="Book" className="mr-2 text-emerald-600"/> Tambah Materi Mapel</h3>
+                                <div className="space-y-4">
+                                    <select value={selectedSubId} onChange={e => setSelectedSubId(Number(e.target.value))} className="w-full p-4 bg-slate-50 border-none rounded-2xl font-bold focus:ring-2 focus:ring-emerald-500">
+                                        {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                    </select>
+                                    <div className="flex gap-2">
+                                        <input value={newMaterial} onChange={e => setNewMaterial(e.target.value)} placeholder="Contoh: Bab 1 Perilaku Terpuji" className="flex-1 p-4 border rounded-2xl focus:ring-2 focus:ring-emerald-500" />
+                                        <button onClick={() => {
+                                            if(!newMaterial) return;
+                                            setSubjects(subjects.map(s => s.id === selectedSubId ? {...s, materials: [...s.materials, newMaterial]} : s));
+                                            setNewMaterial("");
+                                        }} className="bg-emerald-600 text-white px-6 rounded-2xl font-bold"><Icon name="Plus"/></button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="bg-white p-8 rounded-3xl border shadow-sm overflow-y-auto max-h-56">
+                                <h3 className="font-black text-slate-800 mb-4">Daftar Materi Aktif</h3>
+                                <div className="flex flex-wrap gap-2">
+                                    {subjects.find(s => s.id === selectedSubId)?.materials.map((m, i) => (
+                                        <span key={i} className="px-4 py-2 bg-emerald-50 text-emerald-700 rounded-full text-xs font-bold border border-emerald-100">{m}</span>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-[2.5rem] border shadow-sm overflow-hidden">
+                            <div className="p-6 bg-slate-50 border-b flex justify-between items-center">
+                                <h3 className="font-black text-slate-800 uppercase text-xs tracking-widest">Input Nilai Akhir Kelas 6</h3>
+                                <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-[10px] font-black uppercase">SDIT Al-Karomah</span>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead>
+                                        <tr className="text-left text-[10px] font-black uppercase text-slate-400 bg-slate-50/50">
+                                            <th className="p-6">Nama Lengkap Siswa</th>
+                                            {subjects.map(sub => <th key={sub.id} className="p-6 text-center">{sub.name}</th>)}
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {students.map(s => (
+                                            <tr key={s.id} className="hover:bg-slate-50/50 transition-colors">
+                                                <td className="p-6 font-bold text-slate-700">{s.name}</td>
+                                                {subjects.map(sub => (
+                                                    <td key={sub.id} className="p-4">
+                                                        <input 
+                                                            type="number" 
+                                                            value={grades[s.id]?.[sub.id] || ""} 
+                                                            onChange={e => setGrades(prev => ({...prev, [s.id]: {...prev[s.id], [sub.id]: e.target.value}}))} 
+                                                            className="w-20 mx-auto block p-3 border border-slate-200 rounded-xl text-center font-black text-emerald-700 focus:ring-2 focus:ring-emerald-500 bg-white" 
+                                                            placeholder="0"
+                                                        />
+                                                    </td>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+                    {/* SIDEBAR */}
+                    <aside className="w-72 bg-white border-r h-screen p-8 shrink-0 no-print flex flex-col justify-between">
+                        <div>
+                            <div className="flex items-center space-x-4 mb-12">
+                                <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-emerald-200">A</div>
+                                <div>
+                                    <h1 className="font-black text-xl text-slate-800 tracking-tighter">Alkaromah</h1>
+                                    <p className="text-[10px] text-emerald-600 font-bold uppercase tracking-[0.2em]">Islamic Admin</p>
+                                </div>
+                            </div>
+                            <nav className="space-y-3">
+                                <SidebarItem id="dashboard" icon="LayoutDashboard" label="Dashboard Utama" />
+                                <SidebarItem id="students" icon="Users" label="Siswa & Presensi" />
+                                <SidebarItem id="grades" icon="BookOpen" label="Materi & Nilai" />
+                                <SidebarItem id="journal" icon="FileEdit" label="Jurnal Harian" />
+                                <SidebarItem id="report" icon="Printer" label="Laporan Cetak" />
+                            </nav>
+                        </div>
+                        
+                        <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100">
+                            <div className="flex items-center space-x-3">
+                                <div className="w-10 h-10 bg-white rounded-full border-2 border-emerald-500 flex items-center justify-center font-bold text-emerald-600">RH</div>
+                                <div>
+                                    <p className="text-[10px] font-black text-slate-400 uppercase">Wali Kelas 6</p>
+                                    <p className="text-xs font-bold text-slate-700">Risman H, S.Pd</p>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    {/* MAIN CONTENT */}
+                    <main className="flex-1 flex flex-col overflow-hidden relative">
+                        <header className="h-24 bg-white/80 backdrop-blur-md border-b flex items-center justify-between px-12 no-print shrink-0 z-10">
+                            <h2 className="text-xl font-black text-slate-800 flex items-center">
+                                <div className="w-2 h-8 bg-emerald-600 rounded-full mr-4"></div>
+                                {activeTab.toUpperCase()}
+                            </h2>
+                            <div className="flex items-center space-x-4">
+                                <div className="p-2 bg-slate-100 rounded-xl text-slate-400 hover:text-emerald-600 transition-colors cursor-pointer"><Icon name="Bell" size={18}/></div>
+                                <button onClick={() => window.print()} className="bg-slate-900 text-white px-6 py-3 rounded-2xl text-xs font-bold flex items-center hover:bg-black transition-all shadow-xl shadow-slate-200">
+                                    <Icon name="Printer" size={16} className="mr-2" /> Cetak Laporan
+                                </button>
+                            </div>
+                        </header>
+
+                        <div className="flex-1 overflow-y-auto p-12 no-print bg-[#f8fafc]/50">
+                            <div className="max-w-6xl mx-auto pb-20">
+                                {activeTab === 'dashboard' && <Dashboard />}
+                                {activeTab === 'grades' && <GradeManagement />}
+                                {activeTab === 'students' && (
+                                    <div className="bg-white p-10 rounded-[3rem] border shadow-sm fade-in">
+                                        <h2 className="text-2xl font-black text-slate-800 mb-8 flex items-center"><Icon name="CalendarCheck" className="mr-3 text-emerald-600" /> Presensi Harian Kelas 6</h2>
+                                        <div className="grid grid-cols-1 gap-4">
+                                            {students.map(s => (
+                                                <div key={s.id} className="flex items-center justify-between p-6 bg-slate-50 rounded-[2rem] border border-transparent hover:border-emerald-200 hover:bg-white transition-all group">
+                                                    <div className="flex items-center space-x-4">
+                                                        <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center font-bold text-slate-400 border shadow-sm group-hover:text-emerald-600 group-hover:border-emerald-100">{s.nis}</div>
+                                                        <span className="font-bold text-slate-700 text-lg">{s.name}</span>
+                                                    </div>
+                                                    <div className="flex gap-3">
+                                                        {['H', 'S', 'I', 'A'].map(status => (
+                                                            <button 
+                                                                key={status} 
+                                                                onClick={() => setAttendance(prev => ({...prev, [new Date().toISOString().split('T')[0]]: {...(prev[new Date().toISOString().split('T')[0]] || {}), [s.id]: status}}))}
+                                                                className={`w-12 h-12 rounded-2xl font-black transition-all duration-300 ${attendance[new Date().toISOString().split('T')[0]]?.[s.id] === status ? 'bg-emerald-600 text-white scale-110 shadow-lg' : 'bg-white text-slate-300 hover:bg-emerald-50'}`}
+                                                            >
+                                                                {status}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                {activeTab === 'journal' && (
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 fade-in">
+                                        <div className="bg-white p-10 rounded-[3rem] border shadow-sm space-y-6">
+                                            <h2 className="text-2xl font-black mb-4">Input Jurnal Harian</h2>
+                                            <div className="space-y-4">
+                                                <select className="w-full p-4 bg-slate-50 border-none rounded-2xl font-bold" onChange={e => {
+                                                    const sub = subjects.find(s => s.id === Number(e.target.value));
+                                                    setJournals([{date: new Date().toLocaleDateString(), subject: sub?.name, absents: getAbsentList(new Date().toISOString().split('T')[0])}, ...journals]);
+                                                    alert("Catatan Jurnal Berhasil Disimpan!");
+                                                }}>
+                                                    <option>Pilih Mata Pelajaran Hari Ini</option>
+                                                    {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                                </select>
+                                                <div className="p-6 bg-red-50 text-red-700 rounded-[2rem] border border-red-100">
+                                                    <p className="text-[10px] font-black uppercase tracking-widest mb-2">Siswa Tidak Hadir (Auto):</p>
+                                                    <p className="font-bold text-lg">{getAbsentList(new Date().toISOString().split('T')[0])}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4 overflow-y-auto max-h-[500px] pr-2">
+                                            <h2 className="text-xl font-black text-slate-800 sticky top-0 bg-[#f8fafc]/50 backdrop-blur-sm py-2">Riwayat Jurnal Terbaru</h2>
+                                            {journals.map((j, i) => (
+                                                <div key={i} className="bg-white p-6 rounded-[2rem] border shadow-sm border-l-8 border-l-emerald-500">
+                                                    <p className="text-[10px] font-black text-emerald-600 uppercase mb-1">{j.date}</p>
+                                                    <h4 className="font-bold text-slate-800 text-lg">{j.subject}</h4>
+                                                    <p className="text-xs text-slate-400 mt-2 font-medium italic">Ketidakhadiran: {j.absents}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* PRINT LAYOUT */}
+                        <div className="print-only p-12 print-container text-slate-900">
+                            <div className="text-center border-b-[6px] border-double border-slate-900 pb-6 mb-10">
+                                <h1 className="text-3xl font-black">SDIT AL-KAROMAH</h1>
+                                <p className="text-sm font-bold uppercase tracking-[0.3em]">Cerdas - Berakhlak - Qur'ani</p>
+                                <p className="text-xs font-medium mt-2 italic text-slate-500">Kecamatan Cililin, Kabupaten Bandung Barat</p>
+                            </div>
+                            <h2 className="text-center font-black underline text-xl mb-10 uppercase tracking-tighter">Laporan Rekapitulasi Pembelajaran Kelas 6</h2>
+                            <table className="w-full border-collapse border-2 border-slate-900 text-xs">
+                                <thead>
+                                    <tr className="bg-slate-100">
+                                        <th className="border-2 border-slate-900 p-3">No</th>
+                                        <th className="border-2 border-slate-900 p-3 text-left">Nama Siswa</th>
+                                        {subjects.map(s => <th key={s.id} className="border-2 border-slate-900 p-3">{s.name}</th>)}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {students.map((s, idx) => (
+                                        <tr key={s.id}>
+                                            <td className="border-2 border-slate-900 p-3 text-center font-bold">{idx + 1}</td>
+                                            <td className="border-2 border-slate-900 p-3 font-bold">{s.name}</td>
+                                            {subjects.map(sub => <td key={sub.id} className="border-2 border-slate-900 p-3 text-center font-black text-emerald-800">{grades[s.id]?.[sub.id] || '-'}</td>)}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            <div className="mt-20 flex justify-end">
+                                <div className="text-center w-72">
+                                    <p className="font-medium">Cililin, {new Date().toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'})}</p>
+                                    <p className="mb-24 font-bold">Wali Kelas 6,</p>
+                                    <p className="font-black underline uppercase">Risman Herdiansyah, S.Pd</p>
+                                    <p className="text-[10px] font-bold">NIP. 19990101XXXXXXXX</p>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
